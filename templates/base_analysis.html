@@ -1,0 +1,20 @@
+{% extends "base_layout.html" %}
+
+{% block title %}Analysis Tools - Jakarta Smart City{% endblock %}
+
+{% block extra_styles %}
+.nav-link.active { background-color: #10b981; color: white; } 
+.disabled { opacity: 0.5; cursor: not-allowed; }
+#report-table th, #report-table td { white-space: normal; word-wrap: break-word; }
+#report-table thead th { position: sticky; top: 0; z-index: 10; background-color: #f3f4f6; }
+{% endblock %}
+
+{% block body_content %}
+    <nav class="bg-white p-4 rounded-xl shadow-md mb-8 flex justify-center gap-4 flex-wrap">
+        <a href="{{ url_for('home.landing_page') }}" class="nav-link">Home</a>
+        <a href="{{ url_for('analysis_crm.analysis_crm_home') }}" class="nav-link {% if active_page == 'analysis_crm' %}active{% endif %}">CRM Analysis</a>
+        <a href="#" class="nav-link disabled" title="Coming Soon">Social Media</a>
+    </nav>
+
+    {% block content %}{% endblock %}
+{% endblock %}

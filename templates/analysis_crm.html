@@ -1,0 +1,696 @@
+{% extends "base_analysis.html" %}
+{% block content %}
+<div id="crm-container" data-initial-state='{{ initial_state|tojson|safe }}'>
+<style>
+    mark {
+        background-color: #fde047; 
+        padding: 1px 3px;
+        border-radius: 4px;
+        font-weight: 600;
+    }
+    #report-table th, #report-table td {
+        white-space: normal;
+        word-wrap: break-word;
+        max-width: 300px; 
+    }
+    #report-table th .header-content {
+        display: flex;
+        align-items: center;
+        gap: 8px; 
+    }
+    #report-table {
+        border-collapse: collapse; 
+    }
+    #report-table th, #report-table td {
+        border: 1px solid #e5e7eb; 
+    }
+    #report-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background-color: #f3f4f6; 
+    }
+</style>
+<div class="text-center mb-4">
+    <h1 class="text-3xl font-bold text-gray-700">Alat Analisis Laporan Cepat Respon Masyarakat (CRM)</h1>
+    <p class="text-gray-500 mt-2">Masukkan topik laporan yang ingin Anda analisis untuk melihat data terkait.</p>
+</div>
+<div class="flex justify-end mb-6">
+    <a href="/analysis_crm?new=true" id="reset-btn" class="bg-blue-100 text-blue-700 font-semibold px-4 py-2 rounded-lg hover:bg-blue-200 transition duration-300 text-sm">
+        Mulai Analisis Baru
+    </a>
+</div>
+
+<div id="page-topic" class="bg-white p-6 rounded-xl shadow-md mb-8">
+    <h2 class="text-xl font-semibold mb-4">1. Masukkan Topik Laporan</h2>
+    <p class="text-sm text-gray-600 mb-4">Ketik topik atau kata kunci laporan yang ingin Anda analisis.</p>
+    <div class="flex flex-col sm:flex-row items-center gap-4">
+        <input type="text" id="topic-input" class="flex-1 w-full px-4 py-2 text-gray-700 bg-gray-100 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Contoh: banjir, kebakaran, kemacetan lalu lintas">
+        <button id="search-topic-btn" class="w-full sm:w-auto bg-blue-600 text-white font-semibold px-6 py-2 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50 transition duration-300">
+            Cari
+        </button>
+    </div>
+</div>
+
+<div id="page-keywords" class="hidden bg-white p-6 rounded-xl shadow-md mb-8">
+    <h2 class="text-xl font-semibold mb-4">2. Pilih Keyword untuk Analisis</h2>
+    <p class="text-sm text-gray-600 mb-4">Pilih keyword yang relevan dari daftar di bawah ini atau tambahkan keyword Anda sendiri.</p>
+    <div id="keyword-list" class="flex flex-wrap gap-3 mb-4">
+    </div>
+    <div class="flex flex-col sm:flex-row items-center gap-4 mt-4">
+        <input type="text" id="manual-keyword-input" class="flex-1 w-full px-4 py-2 text-gray-700 bg-gray-100 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Tambahkan keyword baru...">
+        <button id="add-keyword-btn" class="w-full sm:w-auto bg-green-600 text-white font-semibold px-6 py-2 rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-opacity-50 transition duration-300">
+            Tambah
+        </button>
+    </div>
+    <div class="mt-6 text-right">
+        <button id="next-to-date-btn" class="bg-blue-600 text-white font-semibold px-6 py-2 rounded-lg hover:bg-blue-700 transition duration-300">
+            Lanjut ke Rentang Waktu
+        </button>
+    </div>
+</div>
+
+<div id="page-date-range" class="hidden bg-white p-6 rounded-xl shadow-md mb-8">
+    <h2 class="text-xl font-semibold mb-4">3. Tentukan Rentang Waktu</h2>
+    <p class="text-sm text-gray-600 mb-4">Pilih tanggal mulai dan tanggal akhir untuk analisis laporan.</p>
+    <div class="flex flex-col md:flex-row gap-4">
+        <div class="flex-1">
+            <label for="start_date" class="block text-sm font-medium text-gray-700 mb-1">Tanggal Mulai:</label>
+            <input type="date" id="start_date" name="start_date" class="w-full px-4 py-2 text-gray-700 bg-gray-100 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div class="flex-1">
+            <label for="end_date" class="block text-sm font-medium text-gray-700 mb-1">Tanggal Selesai:</label>
+            <input type="date" id="end_date" name="end_date" class="w-full px-4 py-2 text-gray-700 bg-gray-100 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+    </div>
+    <div class="mt-6 text-right">
+        <button id="generate-report-btn" class="bg-blue-600 text-white font-semibold px-8 py-3 rounded-lg hover:bg-blue-700 transition duration-300 text-lg">
+            Buat Laporan Analisis
+        </button>
+    </div>
+</div>
+
+<div id="page-report" class="hidden">
+    <h2 class="text-2xl font-bold text-center text-gray-800 mb-6">Hasil Laporan Analisis</h2>
+    <div id="message-container" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg relative mb-6" role="alert">
+        <span class="block sm:inline" id="message-text"></span>
+    </div>
+
+    <div class="bg-white p-6 rounded-xl shadow-md mb-8">
+        <div class="flex flex-col sm:flex-row justify-between items-center mb-4 gap-4">
+            <div id="selection-info" class="text-sm text-gray-600">Pilih baris atau kolom untuk dihapus.</div>
+            <div class="flex gap-2">
+                <button id="delete-rows-btn" class="bg-red-500 text-white font-semibold px-4 py-2 rounded-lg hover:bg-red-600 transition duration-300">Hapus Baris</button>
+                <button id="delete-cols-btn" class="bg-red-500 text-white font-semibold px-4 py-2 rounded-lg hover:bg-red-600 transition duration-300">Hapus Kolom</button>
+                <button id="open-download-modal-btn" class="bg-green-500 text-white font-semibold px-4 py-2 rounded-lg hover:bg-green-600 transition duration-300">Unduh Data</button>
+            </div>
+        </div>
+        <div class="overflow-auto max-h-[60vh]">
+            <table id="report-table" class="min-w-full bg-white">
+                <thead class="bg-gray-50">
+                  
+                </thead>
+                <tbody>
+                   
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div id="download-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center">
+    <div class="bg-white p-6 rounded-lg shadow-xl w-11/12 max-w-md">
+        <h3 class="text-lg font-medium leading-6 text-gray-900 mb-4">Konfirmasi Pengunduhan</h3>
+        <div>
+            <label for="file-name" class="block text-sm font-medium text-gray-700">Nama File:</label>
+            <input type="text" id="file-name" value="laporan_crm" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+        </div>
+        <div class="mt-4">
+            <label for="file-type" class="block text-sm font-medium text-gray-700">Jenis File:</label>
+            <select id="file-type" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md">
+                <option value="xlsx">Excel (.xlsx)</option>
+                <option value="csv">CSV (.csv)</option>
+                <option value="txt">TXT (.txt)</option>
+            </select>
+        </div>
+        <div class="mt-6 flex justify-end gap-3">
+            <button type="button" id="cancel-download-btn" class="bg-white py-2 px-4 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none">
+                Batal
+            </button>
+            <button type="button" id="confirm-download-btn" class="inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none">
+                Unduh
+            </button>
+        </div>
+    </div>
+</div>
+
+<div id="confirmation-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center">
+    <div class="bg-white p-6 rounded-lg shadow-xl w-11/12 max-w-md">
+        <h3 class="text-lg font-medium leading-6 text-gray-900 mb-2">Konfirmasi Penghapusan</h3>
+        <p id="confirmation-message" class="text-sm text-gray-600 mb-4">Apakah Anda yakin ingin menghapus item yang dipilih?</p>
+        <div class="mt-6 flex justify-end gap-3">
+            <button type="button" id="cancel-delete-btn" class="bg-white py-2 px-4 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none">
+                Batal
+            </button>
+            <button type="button" id="confirm-delete-btn" class="inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none">
+                Hapus
+            </button>
+        </div>
+    </div>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const crmContainer = document.getElementById('crm-container');
+const initialState = JSON.parse(crmContainer.getAttribute('data-initial-state') || '{}');
+
+document.addEventListener('DOMContentLoaded', () => {
+    const searchTopicBtn = document.getElementById('search-topic-btn');
+    const topicInput = document.getElementById('topic-input');
+    const keywordList = document.getElementById('keyword-list');
+    const manualKeywordInput = document.getElementById('manual-keyword-input');
+    const addKeywordBtn = document.getElementById('add-keyword-btn');
+    const nextToDateBtn = document.getElementById('next-to-date-btn');
+    const generateReportBtn = document.getElementById('generate-report-btn');
+    const deleteRowsBtn = document.getElementById('delete-rows-btn');
+    const deleteColsBtn = document.getElementById('delete-cols-btn');
+
+    const pageTopic = document.getElementById('page-topic');
+    const pageKeywords = document.getElementById('page-keywords');
+    const pageDateRange = document.getElementById('page-date-range');
+    const pageReport = document.getElementById('page-report');
+  
+    const downloadModal = document.getElementById('download-modal');
+    const openDownloadModalBtn = document.getElementById('open-download-modal-btn');
+    const cancelDownloadBtn = document.getElementById('cancel-download-btn');
+    const confirmDownloadBtn = document.getElementById('confirm-download-btn');
+
+    const confirmationModal = document.getElementById('confirmation-modal');
+    const cancelDeleteBtn = document.getElementById('cancel-delete-btn');
+    const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
+    const confirmationMessage = document.getElementById('confirmation-message');
+
+    let selectedKeywords = new Set();
+    let currentReportData = [];
+    let selectedRows = new Set();
+    let selectedCols = new Set();
+    let deleteAction = null; 
+
+    function restoreState() {
+        if (!initialState) {
+            return;
+        }
+        if (initialState.topic) {
+            topicInput.value = initialState.topic;
+        }
+        if (initialState.keywords && initialState.keywords.length > 0) {
+            renderKeywords(initialState.keywords);
+            initialState.keywords.forEach(kw => {
+                const el = Array.from(keywordList.children).find(child => child.dataset.keyword === kw);
+                if (el) toggleKeywordSelection(el);
+            });
+             pageKeywords.classList.remove('hidden'); 
+        }
+        if (initialState.startDate) {
+            document.getElementById('start_date').value = initialState.startDate;
+        }
+        if (initialState.endDate) {
+            document.getElementById('end_date').value = initialState.endDate;
+             pageDateRange.classList.remove('hidden'); 
+        }
+        if (initialState.reportData && initialState.reportData.length > 0) {
+            currentReportData = initialState.reportData;
+            generateTable(currentReportData);
+            pageReport.classList.remove('hidden');
+        } 
+        else if (initialState.topic) {}
+    }
+
+    function displayMessage(message, isError = true) {
+        const msgContainer = document.getElementById('message-container');
+        const msgText = document.getElementById('message-text');
+        msgText.textContent = message;
+        msgContainer.className = `px-4 py-3 rounded-lg relative mb-6 ${isError ? 'bg-red-100 border border-red-400 text-red-700' : 'bg-green-100 border border-green-400 text-green-700'}`;
+        msgContainer.classList.remove('hidden');
+    }
+
+    function hideMessage() {
+        document.getElementById('message-container').classList.add('hidden');
+    }
+
+    function openConfirmationModal(message, action) {
+        confirmationMessage.textContent = message;
+        deleteAction = action; 
+        confirmationModal.classList.remove('hidden');
+    }
+
+    function closeConfirmationModal() {
+        confirmationModal.classList.add('hidden');
+        deleteAction = null; 
+    }
+
+    function generateKeywordsFromAPI(topic) {
+        hideMessage();
+        searchTopicBtn.disabled = true;
+        searchTopicBtn.textContent = 'Memproses...';
+        fetch('/generate_keywords', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ topic: topic })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.error) {
+                displayMessage(data.error);
+                return;
+            }
+            const keywords = data.keywords.split(',').map(k => k.trim()).filter(Boolean);
+            renderKeywords(keywords);
+            pageKeywords.classList.remove('hidden');
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            displayMessage('Gagal mengambil keyword dari server.');
+        })
+        .finally(() => {
+            searchTopicBtn.disabled = false;
+            searchTopicBtn.textContent = 'Cari';
+        });
+    }
+    
+    function renderKeywords(keywords) {
+        keywordList.innerHTML = '';
+        keywords.forEach(keyword => {
+            const keywordEl = createKeywordElement(keyword);
+            keywordList.appendChild(keywordEl);
+        });
+    }
+
+    function createKeywordElement(keyword) {
+        const el = document.createElement('div');
+        el.textContent = keyword;
+        el.className = 'keyword-item cursor-pointer bg-gray-200 text-gray-800 px-3 py-1 rounded-full text-sm';
+        el.dataset.keyword = keyword;
+        el.addEventListener('click', () => toggleKeywordSelection(el));
+        return el;
+    }
+
+    function toggleKeywordSelection(el) {
+        const keyword = el.dataset.keyword;
+        if (selectedKeywords.has(keyword)) {
+            selectedKeywords.delete(keyword);
+            el.classList.remove('bg-blue-600', 'text-white');
+            el.classList.add('bg-gray-200', 'text-gray-800');
+        } else {
+            selectedKeywords.add(keyword);
+            el.classList.add('bg-blue-600', 'text-white');
+            el.classList.remove('bg-gray-200', 'text-gray-800');
+        }
+    }
+    
+    function addNewKeyword() {
+        const newKeyword = manualKeywordInput.value.trim();
+        if (newKeyword && !Array.from(keywordList.children).some(el => el.dataset.keyword === newKeyword)) {
+            const keywordEl = createKeywordElement(newKeyword);
+            keywordList.appendChild(keywordEl);
+            toggleKeywordSelection(keywordEl);
+            manualKeywordInput.value = '';
+        }
+    }
+
+    function fetchDataAndGenerateTable(keywords, startDate, endDate) {
+        hideMessage();
+        generateReportBtn.disabled = true;
+        generateReportBtn.textContent = 'Membuat Laporan...';
+        fetch('/fetch_reports', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ keywords: Array.from(keywords), startDate, endDate })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.error) {
+                displayMessage(data.error);
+            } else if (data.length === 0) {
+                displayMessage('Tidak ada data laporan yang ditemukan untuk kriteria yang dipilih.', false);
+                const table = document.getElementById('report-table');
+                table.innerHTML = '';
+                currentReportData = []; 
+            } else {
+                currentReportData = data;
+                generateTable(data);
+                pageReport.classList.remove('hidden');
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching data:', error);
+            displayMessage('Gagal mengambil data laporan dari server.');
+        })
+        .finally(() => {
+            generateReportBtn.disabled = false;
+            generateReportBtn.textContent = 'Buat Laporan Analisis';
+        });
+    }
+    function generateTable(data) {
+        const table = document.getElementById('report-table');
+        table.innerHTML = ''; 
+        if (data.length === 0) {
+            resetSelections(); 
+            return;
+        }
+
+        const headers = Object.keys(data[0]);
+        const thead = table.createTHead();
+        thead.className = 'bg-gray-100';
+        const headerRow = thead.insertRow();
+        const selectAllHeader = document.createElement('th');
+        selectAllHeader.className = 'p-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider';
+        const selectAllCheckbox = document.createElement('input');
+        selectAllCheckbox.type = 'checkbox';
+        selectAllCheckbox.id = 'select-all-rows-checkbox';
+        selectAllCheckbox.className = 'h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500';
+        selectAllHeader.appendChild(selectAllCheckbox);
+        headerRow.appendChild(selectAllHeader);
+        const noHeader = document.createElement('th');
+        noHeader.className = 'p-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider';
+        noHeader.textContent = 'No';
+        headerRow.appendChild(noHeader);
+        selectAllCheckbox.addEventListener('change', (e) => {
+            const isChecked = e.target.checked;
+            table.querySelectorAll('tbody .row-checkbox').forEach((checkbox) => {
+                const rowIndex = parseInt(checkbox.dataset.rowIndex, 10);
+                checkbox.checked = isChecked;
+                if (isChecked) {
+                    selectedRows.add(rowIndex);
+                } else {
+                    selectedRows.delete(rowIndex);
+                }
+            });
+            updateTableSelection();
+        });
+        headers.forEach((header, index) => {
+            const th = document.createElement('th');
+            th.className = 'p-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider cursor-pointer';
+            th.dataset.colIndex = index;
+            
+            const headerContent = document.createElement('div');
+            headerContent.className = 'header-content';
+
+            const colCheckbox = document.createElement('input');
+            colCheckbox.type = 'checkbox';
+            colCheckbox.className = 'col-checkbox h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500';
+            colCheckbox.dataset.colIndex = index;
+
+            const headerText = document.createElement('span');
+            headerText.textContent = header.replace(/_/g, ' ');
+
+            headerContent.appendChild(colCheckbox);
+            headerContent.appendChild(headerText);
+            th.appendChild(headerContent);
+            th.addEventListener('click', (e) => {
+                if (e.target.tagName !== 'INPUT') { 
+                    colCheckbox.checked = !colCheckbox.checked;
+                    toggleColSelection(index);
+                }
+            });
+            colCheckbox.addEventListener('change', () => toggleColSelection(index));
+
+            headerRow.appendChild(th);
+        });
+
+        const tbody = table.createTBody();
+        data.forEach((row, rowIndex) => {
+            const tr = tbody.insertRow();
+            tr.dataset.rowIndex = rowIndex;
+            tr.className = 'hover:bg-gray-50 cursor-pointer';
+            const cellCheckbox = tr.insertCell();
+            cellCheckbox.className = 'p-3 text-center';
+            const rowCheckbox = document.createElement('input');
+            rowCheckbox.type = 'checkbox';
+            rowCheckbox.className = 'row-checkbox h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500';
+            rowCheckbox.dataset.rowIndex = rowIndex;
+            cellCheckbox.appendChild(rowCheckbox);
+            const cellNo = tr.insertCell();
+            cellNo.textContent = rowIndex + 1;
+            cellNo.className = 'p-3 text-sm text-gray-700';
+            tr.addEventListener('click', (e) => {
+                if (e.target.tagName !== 'A' && e.target.tagName !== 'BUTTON') {
+                    if (e.target !== rowCheckbox) {
+                        rowCheckbox.checked = !rowCheckbox.checked;
+                    }
+                    toggleRowSelection(rowIndex);
+                }
+            });
+            headers.forEach((header, colIndex) => {
+                const cell = tr.insertCell();
+                cell.innerHTML = row[header] !== null ? String(row[header]) : '';
+                cell.className = 'p-3 text-sm text-gray-700';
+                cell.dataset.colIndex = colIndex;
+            });
+        });
+
+        resetSelections(); 
+    }
+    function toggleRowSelection(rowIndex) {
+        if (selectedRows.has(rowIndex)) {
+            selectedRows.delete(rowIndex);
+        } else {
+            selectedRows.add(rowIndex);
+        }
+        updateTableSelection();
+    }
+
+    function toggleColSelection(colIndex) {
+        if (selectedCols.has(colIndex)) {
+            selectedCols.delete(colIndex);
+        } else {
+            selectedCols.add(colIndex);
+        }
+        updateTableSelection();
+    }
+    
+    function updateTableSelection() {
+        const table = document.getElementById('report-table');
+        if (!table) return;
+
+        const allRowCheckboxes = table.querySelectorAll('tbody .row-checkbox');
+        const allColCheckboxes = table.querySelectorAll('thead .col-checkbox');
+        const selectAllCheckbox = document.getElementById('select-all-rows-checkbox');
+        table.querySelectorAll('tr, th, td').forEach(el => {
+            el.classList.remove('bg-blue-100', 'bg-blue-200');
+        });
+        selectedRows.forEach(rowIndex => {
+            const row = table.querySelector(`tr[data-row-index='${rowIndex}']`);
+            if (row) row.classList.add('bg-blue-100');
+        });
+        allRowCheckboxes.forEach(checkbox => {
+            const rowIndex = parseInt(checkbox.dataset.rowIndex, 10);
+            checkbox.checked = selectedRows.has(rowIndex);
+        });
+        selectedCols.forEach(colIndex => {
+            table.querySelectorAll(`[data-col-index='${colIndex}']`).forEach(cell => {
+                cell.classList.add('bg-blue-200');
+            });
+        });
+        allColCheckboxes.forEach(checkbox => {
+            const colIndex = parseInt(checkbox.dataset.colIndex, 10);
+            checkbox.checked = selectedCols.has(colIndex);
+        });
+        if (selectAllCheckbox) {
+            if (allRowCheckboxes.length > 0 && selectedRows.size === allRowCheckboxes.length) {
+                selectAllCheckbox.checked = true;
+                selectAllCheckbox.indeterminate = false;
+            } else if (selectedRows.size > 0) {
+                selectAllCheckbox.checked = false;
+                selectAllCheckbox.indeterminate = true;
+            } else {
+                selectAllCheckbox.checked = false;
+                selectAllCheckbox.indeterminate = false;
+            }
+        }
+        
+        updateSelectionInfo();
+    }
+    
+    function updateSelectionInfo() {
+        document.getElementById('selection-info').textContent = 
+            `Terpilih: ${selectedRows.size} baris, ${selectedCols.size} kolom.`;
+    }
+    
+    function resetSelections() {
+        selectedRows.clear();
+        selectedCols.clear();
+        updateTableSelection();
+    }
+
+    function deleteSelected({ deleteRows = false, deleteCols = false }) {
+        let payload = {
+            report_data: currentReportData, 
+            rows: [],
+            cols: []
+        };
+
+        if (deleteRows) {
+            payload.rows = Array.from(selectedRows);
+        }
+        
+        if (deleteCols) {
+            if (currentReportData.length > 0) {
+                 payload.cols = Array.from(selectedCols).map(colIndex => Object.keys(currentReportData[0])[colIndex]);
+            }
+        }
+        const buttonToDisable = deleteRows ? deleteRowsBtn : deleteColsBtn;
+        buttonToDisable.disabled = true;
+        buttonToDisable.textContent = 'Menghapus...';
+
+        fetch('/delete_report_data', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.error) {
+                displayMessage(data.error);
+            } else {
+                currentReportData = data; 
+                generateTable(data); 
+                displayMessage('Data yang dipilih berhasil dihapus.', false);
+            }
+        })
+        .catch(error => {
+            console.error('Error deleting data:', error);
+            displayMessage('Gagal menghapus data di server.');
+        })
+        .finally(() => {
+            buttonToDisable.disabled = false;
+            buttonToDisable.textContent = deleteRows ? 'Hapus Baris' : 'Hapus Kolom';
+        });
+    }
+    function openDownloadModal() {
+        if(currentReportData.length > 0) {
+            downloadModal.classList.remove('hidden');
+        } else {
+            displayMessage('Tidak ada data untuk diunduh.');
+        }
+    }
+    
+    function closeDownloadModal() {
+        downloadModal.classList.add('hidden');
+    }
+    
+    function downloadData() {
+        const fileName = document.getElementById('file-name').value || 'laporan_crm';
+        const fileType = document.getElementById('file-type').value;
+
+        if (fileType === 'xlsx' || fileType === 'csv') {
+            const ws = XLSX.utils.json_to_sheet(currentReportData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Laporan");
+            XLSX.writeFile(wb, `${fileName}.${fileType}`);
+        } else if (fileType === 'txt') {
+            if (currentReportData.length === 0) return;
+            const headers = Object.keys(currentReportData[0]);
+            let txtContent = headers.join("\t") + "\n";
+
+            currentReportData.forEach(row => {
+                const cleanRow = headers.map(header => {
+                    const value = String(row[header] || '');
+                    return value.replace(/<[^>]*>/g, '');
+                });
+                txtContent += cleanRow.join("\t") + "\n";
+            });
+
+            const blob = new Blob([txtContent], { type: 'text/plain;charset=utf-8;' });
+            const link = document.createElement("a");
+            if (link.download !== undefined) {
+                const url = URL.createObjectURL(blob);
+                link.setAttribute("href", url);
+                link.setAttribute("download", `${fileName}.txt`);
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+            }
+        }
+        
+        closeDownloadModal();
+    }
+    searchTopicBtn.addEventListener('click', () => {
+        const topic = topicInput.value;
+        if (topic.trim()) {
+            generateKeywordsFromAPI(topic);
+        } else {
+            displayMessage('Mohon masukkan topik terlebih dahulu.');
+        }
+    });
+    
+    addKeywordBtn.addEventListener('click', addNewKeyword);
+    manualKeywordInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            addNewKeyword();
+        }
+    });
+
+    nextToDateBtn.addEventListener('click', () => {
+        if (selectedKeywords.size > 0) {
+            pageDateRange.classList.remove('hidden');
+        } else {
+            displayMessage('Mohon pilih atau tambahkan minimal satu keyword.');
+        }
+    });
+
+    generateReportBtn.addEventListener('click', () => {
+        const startDate = document.getElementById('start_date').value;
+        const endDate = document.getElementById('end_date').value;
+        if (selectedKeywords.size > 0 && startDate && endDate) {
+            fetchDataAndGenerateTable(selectedKeywords, startDate, endDate);
+        } else {
+            displayMessage('Mohon pilih keyword serta tentukan rentang waktu.');
+        }
+    });
+    deleteRowsBtn.addEventListener('click', () => {
+        if (selectedRows.size > 0) {
+            const message = `Apakah Anda yakin ingin menghapus ${selectedRows.size} baris yang dipilih?`;
+            openConfirmationModal(message, () => deleteSelected({ deleteRows: true }));
+        } else {
+            displayMessage('Pilih baris yang ingin dihapus terlebih dahulu.');
+        }
+    });
+
+    deleteColsBtn.addEventListener('click', () => {
+        if (selectedCols.size > 0) {
+            const message = `Apakah Anda yakin ingin menghapus ${selectedCols.size} kolom yang dipilih?`;
+            openConfirmationModal(message, () => deleteSelected({ deleteCols: true }));
+        } else {
+            displayMessage('Pilih kolom yang ingin dihapus terlebih dahulu.');
+        }
+    });
+    openDownloadModalBtn.addEventListener('click', openDownloadModal);
+    cancelDownloadBtn.addEventListener('click', closeDownloadModal);
+    confirmDownloadBtn.addEventListener('click', downloadData);
+    downloadModal.addEventListener('click', (e) => {
+        if (e.target === downloadModal) {
+            closeDownloadModal();
+        }
+    });
+    confirmDeleteBtn.addEventListener('click', () => {
+        if (typeof deleteAction === 'function') {
+            deleteAction(); 
+        }
+        closeConfirmationModal();
+    });
+
+    cancelDeleteBtn.addEventListener('click', closeConfirmationModal);
+
+    confirmationModal.addEventListener('click', (e) => {
+        if (e.target === confirmationModal) {
+            closeConfirmationModal();
+        }
+    });
+    restoreState();
+});
+</script>
+{% endblock %}

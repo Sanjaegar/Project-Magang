@@ -1,0 +1,666 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div id="loading-overlay" class="fixed inset-0 bg-gray-900 bg-opacity-75 z-50 flex justify-center items-center transition-opacity duration-300 ease-in-out">
+    <div class="flex flex-col items-center text-center">
+        <div class="w-16 h-16 border-8 border-gray-300 border-t-8 border-t-blue-600 rounded-full animate-spin"></div>
+        <p class="mt-4 text-white text-lg font-semibold">Sedang Memproses...</p>
+        <p class="mt-1 text-gray-200 text-sm">Mohon tunggu sebentar.</p>
+    </div>
+</div>
+
+<div class="mb-6 text-center">
+    <a href="{{ url_for('detector.detector', nav='return') }}" class="inline-block bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-8 rounded-lg text-lg transition-transform transform hover:scale-105">
+        &larr; Kembali ke Halaman Deteksi
+    </a>
+</div>
+
+<h1 class="text-3xl font-bold text-center text-gray-700 mb-6">Data Cleansing</h1>
+<p class="text-center text-gray-500 mb-8">Langkah 2: Gunakan alat di bawah ini untuk membersihkan, menstandarisasi, dan menyiapkan data Anda.</p>
+
+<div id="main-content">
+    <form id="main-form" method="POST" action="{{ url_for('cleansing.cleansing_home') }}">
+        <div class="bg-white p-6 rounded-xl shadow-md mb-8">
+            <h2 class="text-xl font-semibold mb-4">1. Grouping & Unique Value Check (Optional)</h2>
+            <p class="text-sm text-gray-600 mb-3">Pilih satu atau lebih kolom untuk memeriksa kombinasi nilai unik dan jumlahnya.</p>
+            <div id="grouping-info-area" class="mb-4"></div>
+            <div id="grouping-buttons-container" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2 mb-4">
+                {% for header in headers %}
+                    <button type="button" class="grouping-col-btn p-2 border rounded-lg text-sm text-gray-700 bg-gray-100 hover:bg-gray-200 truncate transition-colors" data-colname="{{ header }}" title="{{ header }}">{{ header }}</button>
+                {% endfor %}
+            </div>
+            <div class="text-right">
+                <button type="button" id="check-unique-btn" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-6 rounded-lg">Check Unique Values</button>
+            </div>
+        </div>
+        <div class="bg-white p-6 rounded-xl shadow-md mb-8">
+             <h2 class="text-xl font-semibold mb-4">2. Manual Standardization</h2>
+             <div class="mt-6 pt-6 border-t">
+                 <h2 class="text-lg font-semibold mb-4 text-gray-600">Find & Replace</h2>
+                 <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                     <div>
+                         <label class="block text-sm font-medium text-gray-700">Column</label>
+                         <select name="standardize_column" class="mt-1 block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm">
+                             {% for header in headers %}<option value="{{ header }}">{{ header }}</option>{% endfor %}
+                         </select>
+                     </div>
+                     <div>
+                         <label class="block text-sm font-medium text-gray-700">Find Value</label>
+                         <input type="text" name="find_value" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm">
+                     </div>
+                     <div>
+                         <label class="block text-sm font-medium text-gray-700">Replace With</label>
+                         <input type="text" name="replace_value" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm">
+                     </div>
+                     <button type="submit" name="action" value="manual_standardize" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-lg" onclick="showLoading()">Apply</button>
+                 </div>
+             </div>
+        </div>
+        <div class="bg-white p-6 rounded-xl shadow-md">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-semibold">3. Data Preview & Cleaning Actions</h2>
+                <div class="flex items-center gap-4">
+                    <div class="text-sm text-gray-600 font-medium">
+                        <span>{{ rows }} Rows</span> | <span>{{ cols }} Columns</span>
+                    </div>
+                    {% if issues_found %}
+                    <select id="global-filter-select" class="border rounded text-xs p-1">
+                        <option value="all">Show All</option>
+                        <option value="duplicates">Duplicates</option>
+                        <option value="missing">Missing</option>
+                        <option value="contaminated_alpha">Contaminated (Letter)</option>
+                        <option value="contaminated_numeric">Contaminated (Number)</option>
+                        <option value="symbols">Symbols</option>
+                        <option value="unstandardized">Unstandardized</option>
+                    </select>
+                    {% endif %}
+                </div>
+            </div>
+            <div id="log-area" class="mb-4">
+                {% if cleaning_log %}
+                <p class="text-sm text-gray-700 p-4 bg-blue-50 rounded-lg border border-blue-200 mb-4">{{ cleaning_log|safe }}</p>
+                {% endif %}
+                
+                {% if log_data %}
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                    {% for item in log_data %}
+                    <div class="issue-card rounded-lg bg-white shadow-sm flex flex-col justify-between border border-gray-300 overflow-hidden">
+                        <h4 class="font-bold p-2 text-center {{ item.color_class }}">{{ item.name }} ({{ item.total }} ditemukan)</h4>
+                        <div class="p-3 text-center">
+                            <button type="button" class="open-modal-btn bg-blue-500 hover:bg-blue-600 text-white font-bold py-1 px-3 rounded-md text-xs" data-modal-target="#{{ item.modal_id }}">
+                                Check Detail
+                            </button>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-sm text-gray-700 p-4 bg-green-50 rounded-lg border border-green-200">Selamat! Tidak ada masalah yang terdeteksi pada data Anda.</p>
+                {% endif %}
+            </div>
+            <p class="text-sm text-gray-600 mb-4">Pilih baris atau kolom menggunakan checkbox di tabel di bawah, lalu pilih aksi yang diinginkan.</p>
+            <div class="flex flex-wrap gap-4 items-center mb-6">
+                <button type="button" id="delete-rows-btn" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded-lg" title="Hapus baris yang dipilih">Delete Selected Rows</button>
+                <button type="button" id="delete-cols-btn" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg">Delete Selected Columns</button>
+                <button type="button" id="auto-clean-btn" class="bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 px-4 rounded-lg" title="Bersihkan data terkontaminasi (simbol, huruf/angka) pada kolom yang dipilih">Auto Clean Contaminated Data</button>
+                <button type="button" id="download-btn" class="bg-sky-600 hover:bg-sky-700 text-white font-bold py-2 px-4 rounded-lg">Download Cleaned Data</button>
+            </div>
+            <div id="table-container" class="w-full overflow-auto" style="max-height: 500px;">
+                <table id="data-table" class="w-full text-sm">
+                    <thead class="sticky top-0 z-10">
+                        <tr class="bg-gray-50">
+                            <th class="p-2 text-center whitespace-nowrap"><input type="checkbox" id="select-all-rows"></th>
+                            <th class="p-2 text-left whitespace-nowrap">No</th>
+                            {% for header in headers %}
+                            <th class="p-2 text-left whitespace-nowrap">
+                                <div class="flex items-center gap-2">
+                                    <input type="checkbox" name="selected_cols" value="{{ header }}" class="col-checkbox">
+                                    <span class="truncate" title="{{ header }}">{{ header }}</span>
+                                </div>
+                            </th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row_idx, row_with_cols in data %}
+                        <tr class="border-b hover:bg-gray-50 {% if row_idx in issues.duplicates %}table-cell-duplicate{% endif %}">
+                            <td class="p-2 text-center"><input type="checkbox" name="selected_rows" value="{{ row_idx }}" class="row-checkbox"></td>
+                            <td class="p-2 font-mono text-gray-500 text-center">{{ row_idx + 1 }}</td>
+                            {% for col_idx, cell in row_with_cols %}
+                            <td class="p-2 whitespace-normal break-words
+                                {% if '{}-{}'.format(row_idx, col_idx) in issues.missing %}table-cell-missing{% endif %}
+                                {% if '{}-{}'.format(row_idx, col_idx) in issues.symbols %}table-cell-symbol{% endif %}
+                                {% if '{}-{}'.format(row_idx, col_idx) in issues.unstandardized %}table-cell-unstandardized{% endif %}
+                                {% if '{}-{}'.format(row_idx, col_idx) in issues.contaminated_alpha %}table-cell-contaminated-alpha{% endif %}
+                                {% if '{}-{}'.format(row_idx, col_idx) in issues.contaminated_numeric %}table-cell-contaminated-numeric{% endif %}
+                            " title="{{ cell }}">{{ cell }}</td>
+                            {% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </form>
+</div>
+<div id="grouping-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden z-30">
+    <div class="relative top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 p-5 border w-full max-w-4xl shadow-lg rounded-md bg-white">
+        <div class="flex justify-between items-center pb-3 border-b mb-4">
+            <p class="text-2xl font-bold">Grouping Result</p>
+            <div id="close-grouping-modal" class="cursor-pointer z-50">
+                <svg class="fill-current text-black" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18"><path d="M14.53 4.53l-1.06-1.06L9 7.94 4.53 3.47 3.47 4.53 7.94 9l-4.47 4.47 1.06 1.06L9 10.06l4.47 4.47 1.06-1.06L10.06 9z"></path></svg>
+            </div>
+        </div>
+        <div id="grouping-modal-content" class="max-h-[60vh] overflow-y-auto">
+            <div id="grouping-table-container">
+                <p class="text-center text-gray-500">Memuat...</p>
+            </div>
+        </div>
+    </div>
+</div>
+<div id="confirm-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden z-40">
+    <div class="relative top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 p-5 border w-96 shadow-lg rounded-md bg-white">
+        <div class="mt-3 text-center">
+            <h3 class="text-lg leading-6 font-medium text-gray-900" id="confirm-modal-title"></h3>
+            <div class="mt-2 px-7 py-3">
+                <p class="text-sm text-gray-500 whitespace-pre-wrap" id="confirm-modal-body"></p>
+            </div>
+            <div class="items-center px-4 py-3">
+                <button type="button" id="confirm-cancel" class="px-4 py-2 bg-gray-500 text-white text-base font-medium rounded-md w-auto shadow-sm hover:bg-gray-600">
+                    Batal
+                </button>
+                <button type="button" id="confirm-ok" class="px-4 py-2 text-white text-base font-medium rounded-md w-auto shadow-sm ml-2">
+                    Ya, Lanjutkan
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% for item in log_data %}
+<div id="{{ item.modal_id }}" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden issue-modal z-20">
+    <div class="relative top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 p-5 border w-1/2 shadow-lg rounded-md bg-white">
+        <div class="flex justify-between items-center pb-3 border-b mb-4">
+            <p class="text-2xl font-bold">Detail: {{ item.name }}</p>
+            <div class="cursor-pointer z-50 close-modal-btn">
+                <svg class="fill-current text-black" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18"><path d="M14.53 4.53l-1.06-1.06L9 7.94 4.53 3.47 3.47 4.53 7.94 9l-4.47 4.47 1.06 1.06L9 10.06l4.47 4.47 1.06-1.06L10.06 9z"></path></svg>
+            </div>
+        </div>
+        <div class="max-h-96 overflow-y-auto">
+            <table class="w-full text-sm text-left">
+                <thead class="bg-gray-50">
+                    <tr>
+                        {% if item.key == 'duplicates' %}
+                        <th class="p-2">Deskripsi Grup Duplikat</th>
+                        <th class="p-2">Lokasi Baris</th>
+                        {% else %}
+                        <th class="p-2">Nama Kolom</th>
+                        <th class="p-2">Jumlah Baris Terpengaruh</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for col_name, total in item.summary.items() %}
+                    <tr class="border-b hover:bg-gray-50">
+                        <td class="p-2">{{ col_name }}</td>
+                        <td class="p-2 font-mono">{{ total }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endfor %}
+<div id="download-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden z-20">
+    <div class="relative top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 p-5 border w-96 shadow-lg rounded-md bg-white">
+        <div class="mt-3 text-center">
+            <h3 class="text-lg leading-6 font-medium text-gray-900">Download Cleaned Data</h3>
+            <div class="mt-2 px-7 py-3">
+                <form id="download-form" action="{{ url_for('detector.download_file') }}" method="POST">
+                    <div class="mb-4">
+                        <label for="filename" class="block text-sm font-medium text-gray-700 text-left">Filename</label>
+                        <input type="text" name="filename" id="filename" value="cleaned_data" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm">
+                    </div>
+                    <div class="mb-4">
+                        <label for="file_type" class="block text-sm font-medium text-gray-700 text-left">File Type</label>
+                        <select name="file_type" id="file_type" class="mt-1 block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm">
+                            <option value="csv">CSV (.csv)</option>
+                            <option value="xlsx">Excel (.xlsx)</option>
+                            <option value="json">JSON (.json)</option>
+                            <option value="txt">Text (Tab-separated) (.txt)</option>
+                        </select>
+                    </div>
+                    <div class="items-center px-4 py-3">
+                        <button id="cancel-download" type="button" class="px-4 py-2 bg-gray-500 text-white text-base font-medium rounded-md w-auto shadow-sm hover:bg-gray-600">
+                            Batal
+                        </button>
+                        <button type="submit" class="px-4 py-2 bg-sky-600 text-white text-base font-medium rounded-md w-auto shadow-sm ml-2">
+                            Download
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+function showLoading() {
+    document.getElementById('loading-overlay').classList.remove('hidden');
+}
+
+function hideLoading() {
+    document.getElementById('loading-overlay').classList.add('hidden');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    hideLoading();
+
+    const globalFilter = document.getElementById('global-filter-select');
+    if (globalFilter) {
+        globalFilter.addEventListener('change', (e) => {
+            const filterValue = e.currentTarget.value;
+            const rows = document.querySelectorAll('#data-table tbody tr');
+            if (filterValue === 'all') {
+                rows.forEach(row => row.style.display = '');
+                return;
+            }
+            const issueClasses = {
+                'duplicates': 'table-cell-duplicate', 'missing': 'table-cell-missing',
+                'symbols': 'table-cell-symbol', 'unstandardized': 'table-cell-unstandardized',
+                'contaminated_alpha': 'table-cell-contaminated-alpha',
+                'contaminated_numeric': 'table-cell-contaminated-numeric'
+            };
+            const classToFind = issueClasses[filterValue];
+            rows.forEach(row => {
+                let showRow = false;
+                if (filterValue === 'duplicates') {
+                    if (row.classList.contains(classToFind)) showRow = true;
+                } else {
+                    if (row.querySelector(`td.${classToFind}`)) showRow = true;
+                }
+                row.style.display = showRow ? '' : 'none';
+            });
+        });
+    }
+
+    const selectAllRows = document.getElementById('select-all-rows');
+    const rowCheckboxes = document.querySelectorAll('.row-checkbox');
+    if (selectAllRows) {
+        selectAllRows.addEventListener('change', (e) => {
+            rowCheckboxes.forEach(checkbox => checkbox.checked = e.currentTarget.checked);
+        });
+    }
+
+    const downloadBtn = document.getElementById('download-btn');
+    const downloadModal = document.getElementById('download-modal');
+    const cancelDownloadBtn = document.getElementById('cancel-download');
+    
+    if(downloadBtn) {
+        downloadBtn.addEventListener('click', () => downloadModal.classList.remove('hidden'));
+    }
+    if(cancelDownloadBtn) {
+        cancelDownloadBtn.addEventListener('click', () => downloadModal.classList.add('hidden'));
+    }
+    const downloadForm = document.getElementById('download-form');
+    downloadForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        showLoading();
+
+        const formData = new FormData(downloadForm);
+        const filename = formData.get('filename') + '.' + formData.get('file_type');
+
+        try {
+            const response = await fetch(downloadForm.action, {
+                method: 'POST',
+                body: formData,
+            });
+
+            if (response.ok) {
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.style.display = 'none';
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                
+                downloadModal.classList.add('hidden');
+            } else {
+                const errorText = await response.text();
+                console.error('Download failed:', errorText);
+            }
+        } catch (error) {
+            console.error('Error during download:', error);
+        } finally {
+            hideLoading();
+        }
+    });
+
+
+    const openModalButtons = document.querySelectorAll('.open-modal-btn');
+    openModalButtons.forEach(button => {
+        button.addEventListener('click', () => {
+            const modalId = button.dataset.modalTarget;
+            const targetModal = document.querySelector(modalId);
+            if (targetModal) {
+                targetModal.classList.remove('hidden');
+            }
+        });
+    });
+
+    const closeButtons = document.querySelectorAll('.close-modal-btn');
+    closeButtons.forEach(button => {
+        button.addEventListener('click', () => {
+            button.closest('.issue-modal').classList.add('hidden');
+        });
+    });
+    const groupingButtons = document.querySelectorAll('.grouping-col-btn');
+    const checkUniqueBtn = document.getElementById('check-unique-btn');
+    const groupingModal = document.getElementById('grouping-modal');
+    const closeModalBtn = document.getElementById('close-grouping-modal');
+    const groupingInfoArea = document.getElementById('grouping-info-area');
+    const groupingTableContainer = document.getElementById('grouping-table-container');
+
+    let groupingResultData = [];
+    let groupingSortConfig = []; 
+    let selectedGroupingCols = []; 
+
+    function renderGroupingTable() {
+        if (!groupingResultData.length || !groupingResultData[0]) {
+            groupingTableContainer.innerHTML = '<p class="text-center text-gray-500">Tidak ada data untuk ditampilkan.</p>';
+            return;
+        }
+
+        const headers = groupingResultData[0];
+        let dataWithoutHeaders = [...groupingResultData.slice(1)];
+        if (groupingSortConfig.length > 0) {
+            dataWithoutHeaders.sort((a, b) => {
+                for (const sortRule of groupingSortConfig) {
+                    const sortByIndex = headers.indexOf(sortRule.column);
+                    if (sortByIndex === -1) continue;
+
+                    const aValue = a[sortByIndex];
+                    const bValue = b[sortByIndex];
+                    
+                    let comparison = 0;
+                    if (aValue === bValue) {
+                        comparison = 0;
+                    } else if (aValue == null) {
+                        return -1;
+                    } else if (bValue == null) {
+                        return 1;
+                    } else if (typeof aValue === 'number' && typeof bValue === 'number') {
+                        comparison = aValue - bValue;
+                    } else {
+                        comparison = String(aValue).localeCompare(String(bValue), undefined, {numeric: true});
+                    }
+
+                    if (comparison !== 0) {
+                        return sortRule.direction === 'asc' ? comparison : -comparison;
+                    }
+                }
+                return 0; 
+            });
+        }
+
+        let tableHTML = `<table class="w-full text-sm text-left">
+                            <thead class="bg-gray-50 sticky top-0">
+                                <tr>`;
+        headers.forEach(header => {
+            const currentSort = groupingSortConfig.find(s => s.column === header);
+            let sortIndicator = '';
+            if (currentSort) {
+                sortIndicator = currentSort.direction === 'asc' 
+                    ? `<svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"></path></svg>`
+                    : `<svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>`;
+            }
+            tableHTML += `
+                <th class="p-0 font-semibold relative">
+                    <button class="w-full p-2 flex items-center justify-between text-left grouping-header-btn" data-colname="${header}">
+                        <span class="flex items-center gap-1 truncate" title="${header}">
+                           ${header} ${sortIndicator}
+                        </span>
+                    </button>
+                    <div class="absolute z-20 top-full left-0 mt-1 w-48 bg-white border rounded-md shadow-lg hidden grouping-sort-menu">
+                        <a href="#" class="sort-option flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" data-colname="${header}" data-direction="asc">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9M3 12h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12"></path></svg>
+                            Sort Ascending
+                        </a>
+                        <a href="#" class="sort-option flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" data-colname="${header}" data-direction="desc">
+                           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9M3 12h9m-9 4h6m4 0l4 4m0 0l4-4m-4 4V4"></path></svg>
+                            Sort Descending
+                        </a>
+                    </div>
+                </th>`;
+        });
+        tableHTML += `      </tr>
+                        </thead>
+                        <tbody>`;
+        dataWithoutHeaders.forEach(row => {
+            tableHTML += '<tr class="border-b hover:bg-gray-50">';
+            row.forEach(cell => {
+                tableHTML += `<td class="p-2">${cell}</td>`;
+            });
+            tableHTML += '</tr>';
+        });
+        tableHTML += `  </tbody>
+                    </table>`;
+        
+        groupingTableContainer.innerHTML = tableHTML;
+    }
+
+    groupingTableContainer.addEventListener('click', (e) => {
+        const headerBtn = e.target.closest('.grouping-header-btn');
+        const sortOption = e.target.closest('.sort-option');
+
+        if (headerBtn) {
+            const menu = headerBtn.nextElementSibling;
+            const allMenus = groupingTableContainer.querySelectorAll('.grouping-sort-menu');
+            
+            allMenus.forEach(m => {
+                if (m !== menu) m.classList.add('hidden');
+            });
+            menu.classList.toggle('hidden');
+        } else if (sortOption) {
+            e.preventDefault();
+            const columnName = sortOption.dataset.colname;
+            const direction = sortOption.dataset.direction;
+
+            const existingSort = groupingSortConfig.find(s => s.column === columnName);
+            if (existingSort) {
+                existingSort.direction = direction;
+            } else {
+                groupingSortConfig.push({ column: columnName, direction: direction });
+            }
+
+            sortOption.closest('.grouping-sort-menu').classList.add('hidden');
+            renderGroupingTable();
+        } else if (!e.target.closest('.grouping-sort-menu')) {
+            const allMenus = groupingTableContainer.querySelectorAll('.grouping-sort-menu');
+            allMenus.forEach(m => m.classList.add('hidden'));
+        }
+    });
+
+    document.addEventListener('click', (e) => {
+        const clickedInsideMenu = e.target.closest('.grouping-header-btn') || e.target.closest('.grouping-sort-menu');
+        if (!clickedInsideMenu) {
+            const allMenus = groupingTableContainer.querySelectorAll('.grouping-sort-menu');
+            allMenus.forEach(m => m.classList.add('hidden'));
+        }
+    });
+
+    groupingButtons.forEach(button => {
+        button.addEventListener('click', () => {
+            button.classList.toggle('bg-blue-600');
+            button.classList.toggle('text-white');
+            button.classList.toggle('bg-gray-100');
+            button.classList.toggle('text-gray-700');
+
+            const colname = button.dataset.colname;
+            if (button.classList.contains('bg-blue-600')) {
+                selectedGroupingCols.push(colname);
+            } else {
+                selectedGroupingCols = selectedGroupingCols.filter(c => c !== colname);
+            }
+        });
+    });
+
+    if (checkUniqueBtn) {
+        checkUniqueBtn.addEventListener('click', (event) => {
+            event.preventDefault();
+            groupingInfoArea.innerHTML = ''; 
+
+            if (selectedGroupingCols.length === 0) {
+                const infoMessage = document.createElement('p');
+                infoMessage.className = 'text-sm text-gray-700 p-4 bg-yellow-50 rounded-lg border border-yellow-200';
+                infoMessage.innerHTML = '<b>Info:</b> Silakan pilih satu atau lebih kolom untuk di-group.';
+                groupingInfoArea.appendChild(infoMessage);
+            } else {
+                showLoading(); 
+                groupingTableContainer.innerHTML = '<p class="text-center text-gray-500 py-8">Memuat...</p>';
+                groupingModal.classList.remove('hidden');
+
+                fetch("{{ url_for('detector.get_unique_values') }}", {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ columns: selectedGroupingCols }), 
+                })
+                .then(response => {
+                    hideLoading(); 
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.error) {
+                        groupingTableContainer.innerHTML = `<p class="text-center text-red-500 py-8">Error: ${data.error}</p>`;
+                        return;
+                    }
+                    
+                    groupingResultData = [data.headers, ...data.data];
+                 
+                    groupingSortConfig = [];
+                    selectedGroupingCols.forEach(col => {
+                        groupingSortConfig.push({ column: col, direction: 'asc' });
+                    });
+                    if (data.headers.includes('Count')) {
+                        groupingSortConfig.push({ column: 'Count', direction: 'desc' });
+                    }
+
+                    renderGroupingTable();
+                })
+                .catch((error) => {
+                    hideLoading();
+                    console.error('Error:', error);
+                    groupingTableContainer.innerHTML = '<p class="text-center text-red-500 py-8">An unexpected error occurred. Please try again.</p>';
+                });
+            }
+        });
+    }
+    
+    const closeTheModal = () => {
+        groupingModal.classList.add('hidden');
+    };
+
+    if (closeModalBtn) closeModalBtn.addEventListener('click', closeTheModal);
+    groupingModal.addEventListener('click', (event) => {
+        if (event.target === groupingModal) closeTheModal();
+    });
+   
+
+    const confirmModal = document.getElementById('confirm-modal');
+    const confirmModalTitle = document.getElementById('confirm-modal-title');
+    const confirmModalBody = document.getElementById('confirm-modal-body');
+    const confirmOkBtn = document.getElementById('confirm-ok');
+    const confirmCancelBtn = document.getElementById('confirm-cancel');
+    const deleteRowsBtn = document.getElementById('delete-rows-btn');
+    const deleteColsBtn = document.getElementById('delete-cols-btn');
+    const autoCleanBtn = document.getElementById('auto-clean-btn');
+    const mainForm = document.getElementById('main-form');
+    let currentAction = '';
+
+    function showConfirmModal(title, body, okButtonClass) {
+        confirmModalTitle.textContent = title;
+        confirmModalBody.textContent = body;
+        confirmOkBtn.className = okButtonClass + " px-4 py-2 text-white text-base font-medium rounded-md w-auto shadow-sm ml-2";
+        confirmModal.classList.remove('hidden');
+    }
+
+    deleteRowsBtn.addEventListener('click', () => {
+        const selectedCheckboxes = document.querySelectorAll('.row-checkbox:checked');
+        const selectedCount = selectedCheckboxes.length;
+
+        if (selectedCount === 0) {
+            showConfirmModal('Peringatan', 'Silakan pilih setidaknya satu baris untuk dihapus.', 'bg-gray-500');
+            confirmOkBtn.style.display = 'none'; 
+        } else {
+            let duplicateCount = 0;
+            selectedCheckboxes.forEach(cb => {
+                if (cb.closest('tr').classList.contains('table-cell-duplicate')) {
+                    duplicateCount++;
+                }
+            });
+
+            let message = `Apakah Anda yakin ingin menghapus ${selectedCount} baris yang dipilih?`;
+            if (duplicateCount > 0) {
+                message += `\n\n(Info: ${duplicateCount} dari baris yang dipilih terdeteksi sebagai duplikat.)`;
+            }
+            message += "\n\nAksi ini tidak dapat dibatalkan.";
+            
+            showConfirmModal('Konfirmasi Penghapusan Baris', message, 'bg-purple-600 hover:bg-purple-700');
+            confirmOkBtn.style.display = ''; 
+            currentAction = 'clean_selected_rows';
+        }
+    });
+
+    deleteColsBtn.addEventListener('click', () => {
+        const selectedCheckboxes = document.querySelectorAll('.col-checkbox:checked');
+        const selectedCount = selectedCheckboxes.length;
+        
+        if (selectedCount === 0) {
+            showConfirmModal('Peringatan', 'Silakan pilih setidaknya satu kolom untuk dihapus.', 'bg-gray-500');
+            confirmOkBtn.style.display = 'none'; 
+        } else {
+            const selectedCols = Array.from(selectedCheckboxes).map(cb => `"${cb.value}"`);
+            const colNames = selectedCols.join(', ');
+            const message = `Anda akan menghapus kolom berikut:\n\n${colNames}\n\nApakah Anda yakin? Aksi ini tidak dapat dibatalkan.`;
+            
+            showConfirmModal('Konfirmasi Penghapusan Kolom', message, 'bg-red-600 hover:bg-red-700');
+            confirmOkBtn.style.display = ''; 
+            currentAction = 'delete_cols';
+        }
+    });
+
+    autoCleanBtn.addEventListener('click', () => {
+        const selectedCount = document.querySelectorAll('.col-checkbox:checked').length;
+        if (selectedCount === 0) {
+            showConfirmModal('Peringatan', 'Silakan pilih setidaknya satu kolom untuk dibersihkan secara otomatis.', 'bg-gray-500');
+            confirmOkBtn.style.display = 'none';
+        } else {
+            const selectedCols = Array.from(document.querySelectorAll('.col-checkbox:checked')).map(cb => `"${cb.value}"`);
+            const colNames = selectedCols.join(', ');
+            const message = `Membersihkan data terkontaminasi (simbol, angka, atau huruf yang tidak sesuai) pada kolom terpilih:\n\n${colNames}\n\nLanjutkan?`;
+            
+            showConfirmModal('Konfirmasi Auto Clean', message, 'bg-teal-600 hover:bg-teal-700');
+            confirmOkBtn.style.display = ''; 
+            currentAction = 'auto_clean';
+        }
+    });
+    
+    confirmOkBtn.addEventListener('click', () => {
+        showLoading(); 
+        const hiddenInput = document.createElement('input');
+        hiddenInput.type = 'hidden';
+        hiddenInput.name = 'action';
+        hiddenInput.value = currentAction;
+        mainForm.appendChild(hiddenInput);
+        mainForm.submit();
+        confirmModal.classList.add('hidden');
+    });
+
+    confirmCancelBtn.addEventListener('click', () => {
+        confirmModal.classList.add('hidden');
+    });
+});
+</script>
+{% endblock %}

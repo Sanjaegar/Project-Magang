@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block content %}
+<form method="POST" action="{{ url_for('delimiter.delimiter_tool') }}" id="main-form">
+    <div class="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-6 items-start">
+        <div class="flex flex-col h-full">
+            <h2 class="text-xl font-bold text-center text-gray-600 mb-4">Data Input</h2>
+            <textarea name="query_input" id="input-textarea" class="w-full h-96 p-4 border-2 border-gray-200 rounded-xl shadow-inner focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all" placeholder="Masukkan data Anda di sini, pisahkan dengan spasi atau baris baru...">{{ original_query }}</textarea>
+        </div>
+        <div class="flex flex-col items-center justify-start h-full pt-16 gap-4">
+            <select name="delimiter_choice" id="delimiter-select" class="w-full p-3 border-2 border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all">
+                <option value="" {% if not selected_delimiter %}selected{% endif %} disabled>Pilih Delimiter</option>
+                <option value="," {% if selected_delimiter == ',' %}selected{% endif %}>Koma (,)</option>
+                <option value=";" {% if selected_delimiter == ';' %}selected{% endif %}>Titik Koma (;)</option>
+                <option value=" " {% if selected_delimiter == ' ' %}selected{% endif %}>Spasi</option>
+                <option value="|" {% if selected_delimiter == '|' %}selected{% endif %}>Pipe (|)</option>
+                <option value="newline" {% if selected_delimiter == 'newline' %}selected{% endif %}>Newline</option>
+            </select>
+            
+            <select name="symbol_choice" id="symbol-select" class="w-full p-3 border-2 border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all">
+                <option value="" {% if not selected_symbol %}selected{% endif %} disabled>Pilih Simbol</option>
+                {% for symbol in symbol_list %}
+                <option value="{{ symbol }}" {% if selected_symbol == symbol %}selected{% endif %}>{{ symbol }}</option>
+                {% endfor %}
+            </select>
+
+            <div class="w-full mt-4 flex flex-col gap-2">
+                <button type="submit" name="action" value="process_delimiter" class="w-full p-3 flex items-center justify-center bg-blue-500 text-white rounded-xl shadow-md hover:bg-blue-600 transition-all text-lg" title="Proses dengan delimiter pilihan">Proses Delimiter</button>
+                <button type="submit" name="action" value="add_double_quotes" class="w-full p-3 flex items-center justify-center bg-teal-500 text-white rounded-xl shadow-md hover:bg-teal-600 transition-all text-lg" title="Bungkus dengan kutip dua">Proses "Kutip"</button>
+                <button type="submit" name="action" value="add_single_quotes" class="w-full p-3 flex items-center justify-center bg-teal-500 text-white rounded-xl shadow-md hover:bg-teal-600 transition-all text-lg" title="Bungkus dengan kutip satu">Proses 'Kutip'</button>
+                <a href="{{ url_for('delimiter.delimiter_tool') }}" class="w-full p-3 flex items-center justify-center bg-red-500 text-white rounded-xl shadow-md hover:bg-red-600 transition-all text-lg" title="Bersihkan">Reset</a>
+            </div>
+        </div>
+        <div class="flex flex-col h-full">
+            <h2 class="text-xl font-bold text-center text-gray-600 mb-4">Data Output</h2>
+            <textarea id="output-textarea" readonly class="w-full h-96 p-4 border-2 border-gray-200 rounded-xl shadow-inner bg-gray-50">{{ processed_query }}</textarea>
+        </div>
+    </div>
+</form>
+<div id="alert-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center p-4">
+    <div class="bg-white p-6 rounded-lg shadow-xl w-full max-w-sm text-center">
+        <div class="flex items-center justify-center mx-auto mb-4 w-12 h-12 rounded-full bg-yellow-100 text-yellow-600">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+        </div>
+        <h3 class="text-lg font-medium leading-6 text-gray-900 mb-2">Peringatan</h3>
+        <p class="text-sm text-gray-600 mb-4">Input data tidak boleh kosong. Silakan masukkan data terlebih dahulu untuk diproses.</p>
+        <button type="button" id="alert-ok-btn" class="inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 w-full">
+            OK
+        </button>
+    </div>
+</div>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const delimiterSelect = document.getElementById('delimiter-select');
+    const symbolSelect = document.getElementById('symbol-select');
+
+    delimiterSelect.addEventListener('change', () => {
+        if (delimiterSelect.value) {
+            symbolSelect.value = '';
+        }
+    });
+
+    symbolSelect.addEventListener('change', () => {
+        if (symbolSelect.value) {
+            delimiterSelect.value = '';
+        }
+    });
+    const mainForm = document.getElementById('main-form');
+    const inputTextArea = document.getElementById('input-textarea');
+    const alertModal = document.getElementById('alert-modal');
+    const alertOkBtn = document.getElementById('alert-ok-btn');
+
+    const showAlert = () => {
+        alertModal.classList.remove('hidden');
+    };
+
+    const hideAlert = () => {
+        alertModal.classList.add('hidden');
+    };
+    
+    alertOkBtn.addEventListener('click', hideAlert);
+
+    alertModal.addEventListener('click', (e) => {
+        if (e.target === alertModal) {
+            hideAlert();
+        }
+    });
+
+    mainForm.addEventListener('submit', (event) => {
+        if (inputTextArea.value.trim() === '') {
+            event.preventDefault();
+            showAlert();
+        }
+    });
+});
+</script>
+{% endblock %}

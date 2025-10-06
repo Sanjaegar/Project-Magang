@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Start - Jakarta Smart City Data Tools</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .bg-jakarta {
+            background-image: url("https://d26bwjyd9l0e3m.cloudfront.net/wp-content/uploads/2019/06/jakarta-smart-city-image-3.jpg");
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <div class="relative min-h-screen w-full flex items-center justify-center bg-jakarta">
+        <div class="absolute inset-0 bg-black opacity-50"></div>
+        <div class="relative z-10 text-center text-white p-8">
+            <h1 class="text-5xl md:text-7xl font-black uppercase tracking-wider mb-2" style="text-shadow: 2px 2px 8px rgba(0,0,0,0.7);">
+                Jakarta Smart City
+            </h1>
+            <p class="text-lg md:text-xl font-light mb-10" style="text-shadow: 1px 1px 4px rgba(0,0,0,0.7);">
+                ADVANCED DATA CLEANING TOOLS & CRM ANALYSIS TOOLS
+            </p>
+            <a href="{{ url_for('home.landing_page') }}" class="inline-block bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg py-3 px-10 rounded-full shadow-lg transition-transform transform hover:scale-105">
+                Start
+            </a>
+        </div>
+        <footer class="absolute bottom-0 w-full p-4 text-center">
+            <p class="text-white text-sm opacity-75" style="text-shadow: 1px 1px 2px rgba(0,0,0,0.5);">
+                &copy; 2025 Jakarta Smart City. All rights reserved.
+            </p>
+        </footer>
+    </div>
+</body>
+</html>

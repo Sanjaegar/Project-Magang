@@ -1,0 +1,14 @@
+{% extends "base_layout.html" %}
+
+{% block title %}Advanced Data Cleaner - Data Tools{% endblock %}
+
+{% block body_content %}
+    <nav class="bg-white p-4 rounded-xl shadow-md mb-8 flex justify-center gap-4 flex-wrap">
+        <a href="{{ url_for('home.landing_page') }}" class="nav-link">Home</a>
+        <a href="{{ url_for('detector.detector') }}" class="nav-link {% if active_page == 'detector' %}active{% endif %}">Data Detector</a>
+        <a href="{{ url_for('cleansing.cleansing_home') }}" class="nav-link {% if active_page == 'cleansing' %}active{% endif %}">Data Cleansing</a>
+        <a href="{{ url_for('delimiter.delimiter_tool') }}" class="nav-link {% if active_page == 'delimiter' %}active{% endif %}">Delimiter Tools</a>
+    </nav>
+
+    {% block content %}{% endblock %}
+{% endblock %}

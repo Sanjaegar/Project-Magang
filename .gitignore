@@ -1,0 +1,9 @@
+# Abaikan folder virtual environment Python
+venv/
+
+# Abaikan folder untuk file yang di-upload pengguna
+uploads/
+
+# Opsional: Abaikan file cache Python
+__pycache__/
+*.pyc
